@@ -16,10 +16,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_session
 from ..deps import admin_user
-from ..ai_team_models import AITeamTask
+from ..ai_team_models import AITeamTask\nfrom ..models import User
 
 log = logging.getLogger("aziz.ai_team")
-router = APIRouter(prefix="/api/ai-team", tags=["ai-team"], dependencies=[Depends(admin_user)])
+router = APIRouter(prefix="/api/ai-team", tags=["ai-team"])
 
 AGENTS = [
     {"id": "ceo", "name": "AI CEO", "description": "Планирует работу и собирает итог"},
@@ -110,7 +110,7 @@ async def list_tasks(session: AsyncSession = Depends(get_session), limit: int = 
 
 
 @router.post("/tasks")
-async def create_task(body: TaskIn, user=Depends(admin_user), session: AsyncSession = Depends(get_session)):
+async def create_task(body: TaskIn, session: AsyncSession = Depends(get_session)):
     if not os.getenv("GEMINI_API_KEY", "").strip():
         raise HTTPException(503, "AI-команда ещё не подключена: добавьте GEMINI_API_KEY в секреты хостинга.")
     prompt = body.prompt.strip()
