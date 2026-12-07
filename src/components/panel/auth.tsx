@@ -77,7 +77,17 @@ export function AuthGate({ children, requireAdmin }: { children: ReactNode; requ
       </div>
     );
   }
-  // Public admin preview: the /admin page is intentionally accessible without Telegram login.\n  if (requireAdmin) {\n    const publicAdmin: UserInfo = { id: 0, telegram_id: 0, username: "public-admin", first_name: "Admin", last_name: null, photo_url: null, is_admin: true, is_blocked: false, trial_used: true, created_at: null };\n    return (\n      <Ctx.Provider value={{ user: publicAdmin, config, logout: () => {}, refresh: load }}>\n        <UiProvider>{children}</UiProvider>\n      </Ctx.Provider>\n    );\n  }\n\n  if (state === "error") {
+  // Public admin preview: the /admin page is intentionally accessible without Telegram login.
+  if (requireAdmin) {
+    const publicAdmin: UserInfo = { id: 0, telegram_id: 0, username: "public-admin", first_name: "Admin", last_name: null, photo_url: null, is_admin: true, is_blocked: false, trial_used: true, created_at: null };
+    return (
+      <Ctx.Provider value={{ user: publicAdmin, config, logout: () => {}, refresh: load }}>
+        <UiProvider>{children}</UiProvider>
+      </Ctx.Provider>
+    );
+  }
+
+  if (state === "error") {
     return (
       <Center>
         <p className="text-sm text-red-300">{error}</p>
