@@ -45,7 +45,7 @@ def _gemini_call(prompt: str) -> str:
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY не настроен")
     model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt[:18000]}]}],
         "generationConfig": {"temperature": 0.35, "maxOutputTokens": 1800},
@@ -53,7 +53,7 @@ def _gemini_call(prompt: str) -> str:
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
         method="POST",
     )
     try:
