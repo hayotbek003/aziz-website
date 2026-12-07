@@ -114,8 +114,11 @@ async def create_task(body: TaskIn, session: AsyncSession = Depends(get_session)
     if not os.getenv("GEMINI_API_KEY", "").strip():
         raise HTTPException(503, "AI-команда ещё не подключена: добавьте GEMINI_API_KEY в секреты хостинга.")
     prompt = body.prompt.strip()
+    owner = await session.scalar(select(User).limit(1))
+    if owner is None:
+        raise HTTPException(503, "В базе пока нет пользователей для привязки задачи.")
     task = AITeamTask(
-        owner_id=user.id,
+        owner_id=owner.id,
         title=prompt[:177] + ("..." if len(prompt) > 177 else ""),
         prompt=prompt,
         status="running",
