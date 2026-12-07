@@ -16,7 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_session
 from ..deps import admin_user
-from ..ai_team_models import AITeamTask\nfrom ..models import User
+from ..ai_team_models import AITeamTask
+from ..models import User
 
 log = logging.getLogger("aziz.ai_team")
 router = APIRouter(prefix="/api/ai-team", tags=["ai-team"])
