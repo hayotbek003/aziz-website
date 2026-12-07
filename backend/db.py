@@ -61,6 +61,7 @@ async def ensure_db() -> None:
         if _ready:
             return
         from . import models  # noqa: F401
+        from . import ai_team_models  # noqa: F401
 
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
