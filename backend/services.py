@@ -283,7 +283,7 @@ def user_out(u: User) -> dict:
         "first_name": u.first_name,
         "last_name": u.last_name,
         "photo_url": u.photo_url,
-        "is_admin": bool(u.is_admin or u.telegram_id in settings.admin_ids),
+        "is_admin": u.telegram_id in settings.admin_ids,
         "is_blocked": u.is_blocked,
         "trial_used": u.trial_used,
         "created_at": iso(u.created_at),

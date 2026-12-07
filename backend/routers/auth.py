@@ -25,8 +25,9 @@ async def upsert_tg_user(session: AsyncSession, tg: dict) -> User:
     user.photo_url = tg.get("photo_url") or user.photo_url
     if tg.get("language_code"):
         user.language = "uz" if tg["language_code"].startswith("uz") else "ru"
-    if tid in settings.admin_ids:
-        user.is_admin = True
+    # The configured Telegram ID allow-list is the sole source of platform admin rights.
+    # This also removes stale database admin flags from accounts no longer allow-listed.
+    user.is_admin = tid in settings.admin_ids
     user.last_seen_at = utcnow()
     await session.commit()
     await session.refresh(user)

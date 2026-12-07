@@ -29,7 +29,8 @@ async def current_user(
 
 
 def is_admin(user: User) -> bool:
-    return bool(user.is_admin or user.telegram_id in settings.admin_ids)
+    # Never trust a persisted is_admin flag: only explicitly configured Telegram IDs are admins.
+    return user.telegram_id in settings.admin_ids
 
 
 async def admin_user(user: User = Depends(current_user)) -> User:
