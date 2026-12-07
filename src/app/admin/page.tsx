@@ -455,7 +455,7 @@ function AITeam() {
     if (prompt.trim().length < 5 || busy) return;
     setBusy(true);
     try {
-      const result = await api<AITask & { task_id: number }>("/api/ai-team/tasks", { body: { prompt: prompt.trim() } });
+      await api<{ task_id: number; status: string; final: string }>("/api/ai-team/tasks", { body: { prompt: prompt.trim() } });
       setPrompt("");
       toast("AI-команда завершила задачу");
       await load();
