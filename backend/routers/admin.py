@@ -14,7 +14,7 @@ from ..services import (
 )
 from .me import payment_out
 
-router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(admin_user)])
+router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
 @router.get("/overview")
