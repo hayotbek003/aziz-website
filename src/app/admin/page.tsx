@@ -1,5 +1,5 @@
 "use client";
-import { Ban, Check, CheckCircle2, CreditCard, ExternalLink, LayoutDashboard, LayoutTemplate, Plus, RefreshCw, Search, Store, Tags, Users, X } from "lucide-react";
+import { Ban, Bot, Check, CheckCircle2, CreditCard, ExternalLink, LayoutDashboard, LayoutTemplate, Plus, RefreshCw, Search, Store, Tags, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AuthGate } from "@/components/panel/auth";
@@ -17,6 +17,7 @@ const TABS = [
   { key: "payments", label: "Платежи", icon: CreditCard },
   { key: "templates", label: "Шаблоны", icon: LayoutTemplate },
   { key: "plans", label: "Тарифы", icon: Tags },
+  { key: "ai-team", label: "AI-команда", icon: Bot },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -422,6 +423,121 @@ function Plans() {
   );
 }
 
+
+type AIAgent = { id: string; name: string; description: string };
+type AITask = {
+  id: number; title: string; prompt: string; status: string;
+  result: { final?: string; plan?: string[]; agent_outputs?: { agent: string; output: string }[]; qa?: string } | null;
+  error: string | null; created_at: string | null;
+};
+
+function AITeam() {
+  const { toast } = useUi();
+  const [agents, setAgents] = useState<AIAgent[]>([]);
+  const [tasks, setTasks] = useState<AITask[]>([]);
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const [a, t] = await Promise.all([
+        api<{ agents: AIAgent[] }>("/api/ai-team/agents"),
+        api<{ tasks: AITask[] }>("/api/ai-team/tasks?limit=15"),
+      ]);
+      setAgents(a.agents);
+      setTasks(t.tasks);
+    } catch (e) {
+      toast((e as Error).message, "err");
+    }
+  }, [toast]);
+  useEffect(() => { load(); }, [load]);
+
+  const run = async () => {
+    if (prompt.trim().length < 5 || busy) return;
+    setBusy(true);
+    try {
+      const result = await api<AITask & { task_id: number }>("/api/ai-team/tasks", { body: { prompt: prompt.trim() } });
+      setPrompt("");
+      toast("AI-команда завершила задачу");
+      await load();
+    } catch (e) {
+      toast((e as Error).message, "err");
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card className="p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <Bot className="h-5 w-5 text-gold" />
+          <div>
+            <h2 className="font-bold">AZIZ WEB AI TEAM</h2>
+            <p className="text-xs text-ink-400">Поставь задачу CEO — он распределит её между специалистами.</p>
+          </div>
+        </div>
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          maxLength={4000}
+          rows={4}
+          placeholder="Например: предложи план привлечения 20 новых продавцов в AZIZ WEB..."
+          className="w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-ink-100 outline-none focus:border-gold/50"
+        />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-ink-500">{prompt.length}/4000 · Только анализ и подготовка материалов</span>
+          <Button variant="gold" loading={busy} disabled={prompt.trim().length < 5 || busy} onClick={run}>
+            <Bot className="mr-2 h-4 w-4" /> Передать CEO
+          </Button>
+        </div>
+      </Card>
+
+      <div>
+        <h3 className="mb-2 text-sm font-bold">Сотрудники команды</h3>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {agents.map((a) => (
+            <Card key={a.id} className="p-3">
+              <div className="font-semibold">{a.name}</div>
+              <p className="mt-1 text-xs text-ink-400">{a.description}</p>
+            </Card>
+          ))}
+          {!agents.length && <p className="text-sm text-ink-500">Загрузка списка сотрудников...</p>}
+        </div>
+      </div>
+
+      <div>
+        <h3 className="mb-2 text-sm font-bold">История задач</h3>
+        <div className="space-y-2">
+          {tasks.map((t) => (
+            <Card key={t.id} className="p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="font-semibold">{t.title}</div>
+                <span className={cx("rounded-full px-2 py-1 text-[11px] font-bold", t.status === "completed" ? "bg-emerald-500/10 text-emerald-300" : t.status === "failed" ? "bg-red-500/10 text-red-300" : "bg-amber-500/10 text-amber-300")}>
+                  {t.status === "completed" ? "Завершена" : t.status === "failed" ? "Ошибка" : "В работе"}
+                </span>
+              </div>
+              {t.result?.plan?.length ? <p className="mt-2 text-xs text-ink-400">Участвовали: {t.result.plan.join(", ")}</p> : null}
+              {t.result?.final && <div className="mt-3 whitespace-pre-wrap rounded-lg bg-black/20 p-3 text-sm leading-6">{t.result.final}</div>}
+              {t.error && <p className="mt-2 text-sm text-red-300">{t.error}</p>}
+              {t.result?.agent_outputs?.length ? (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-gold">Показать отчёты сотрудников и QA</summary>
+                  <div className="mt-2 space-y-2">
+                    {t.result.agent_outputs.map((a, i) => <div key={i} className="rounded-lg bg-black/20 p-3"><b className="text-xs">{a.agent}</b><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-ink-300">{a.output}</p></div>)}
+                    {t.result.qa && <div className="rounded-lg bg-black/20 p-3"><b className="text-xs">QA</b><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-ink-300">{t.result.qa}</p></div>}
+                  </div>
+                </details>
+              ) : null}
+            </Card>
+          ))}
+          {!tasks.length && <p className="py-6 text-center text-sm text-ink-500">Пока нет задач. Отправь первую задачу CEO.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Admin() {
   const [tab, setTab] = useState<Tab>("overview");
   return (
@@ -444,6 +560,7 @@ function Admin() {
       {tab === "payments" && <Payments />}
       {tab === "templates" && <Templates />}
       {tab === "plans" && <Plans />}
+      {tab === "ai-team" && <AITeam />}
     </PanelShell>
   );
 }
