@@ -1,6 +1,6 @@
 """Админ-панель владельца платформы."""
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,6 +56,26 @@ async def users(q: str = "", session: AsyncSession = Depends(get_session)):
     rows = (await session.scalars(query)).all()
     counts = dict((await session.execute(select(Shop.owner_id, func.count(Shop.id)).group_by(Shop.owner_id))).all())
     return {"users": [{**user_out(u), "shops": counts.get(u.id, 0), "last_seen_at": u.last_seen_at and u.last_seen_at.isoformat()} for u in rows]}
+
+
+class UserMessageIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4096)
+
+
+@router.post("/users/{user_id}/message")
+async def send_user_message(user_id: int, body: UserMessageIn, session: AsyncSession = Depends(get_session)):
+    user = await session.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "Пользователь не найден")
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "Введите текст сообщения")
+    if not user.bot_started:
+        raise HTTPException(400, "Пользователь ещё не запускал AZIZ-бота и не может получить сообщение")
+    sent = await notify(user.telegram_id, text)
+    if not sent:
+        raise HTTPException(502, "Не удалось отправить сообщение. Возможно, пользователь заблокировал бота.")
+    return {"ok": True}
 
 
 class BlockIn(BaseModel):
