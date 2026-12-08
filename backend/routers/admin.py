@@ -5,6 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
+from ..deps import admin_user
 from ..db import get_session
 from ..deps import admin_user
 from ..models import Payment, Product, Shop, TemplateSetting, User, utcnow
@@ -73,6 +74,33 @@ async def block_user(user_id: int, body: BlockIn, session: AsyncSession = Depend
     u.is_blocked = body.blocked
     await session.commit()
     return {"user": user_out(u)}
+
+
+class SendUserMessageIn(BaseModel):
+    text: str
+
+
+@router.post("/users/{user_id}/message")
+async def send_user_message(
+    user_id: int,
+    body: SendUserMessageIn,
+    _: User = Depends(admin_user),
+    session: AsyncSession = Depends(get_session),
+):
+    text = (body.text or "").strip()
+    if not text:
+        raise HTTPException(400, "Введите сообщение")
+    if len(text) > 4000:
+        raise HTTPException(400, "Сообщение слишком длинное (максимум 4000 символов)")
+    user = await session.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "Пользователь не найден")
+    if not user.bot_started:
+        raise HTTPException(400, "Пользователь ещё не запускал бота. Он должен нажать /start.")
+    sent = await notify(user.telegram_id, html_escape(text))
+    if not sent:
+        raise HTTPException(502, "Не удалось отправить сообщение. Возможно, пользователь заблокировал бота.")
+    return {"ok": True}
 
 
 @router.get("/shops")
