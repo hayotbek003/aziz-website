@@ -5,7 +5,6 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
-from ..deps import admin_user
 from ..db import get_session
 from ..deps import admin_user
 from ..models import Payment, Product, Shop, TemplateSetting, User, utcnow
