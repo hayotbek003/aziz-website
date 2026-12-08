@@ -1,5 +1,5 @@
 "use client";
-import { Ban, Check, CheckCircle2, CreditCard, ExternalLink, LayoutDashboard, LayoutTemplate, Plus, RefreshCw, Search, Store, Tags, Users, X } from "lucide-react";
+import { Ban, Check, CheckCircle2, CreditCard, ExternalLink, LayoutDashboard, LayoutTemplate, MessageCircle, Plus, RefreshCw, Search, Send, Store, Tags, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AuthGate } from "@/components/panel/auth";
@@ -223,6 +223,9 @@ function UsersTab() {
   const { toast, confirm } = useUi();
   const [q, setQ] = useState("");
   const [list, setList] = useState<UserInfo[] | null>(null);
+  const [messageUserId, setMessageUserId] = useState<number | null>(null);
+  const [messageText, setMessageText] = useState("");
+  const [sending, setSending] = useState(false);
   useEffect(() => {
     const h = setTimeout(() => api<{ users: UserInfo[] }>(`/api/admin/users?q=${encodeURIComponent(q)}`).then((r) => setList(r.users)).catch((e) => toast(e.message, "err")), 250);
     return () => clearTimeout(h);
@@ -247,19 +250,50 @@ function UsersTab() {
       ) : (
         <Card className="divide-y divide-white/5">
           {list.map((u) => (
-            <div key={u.id} className="flex items-center gap-3 p-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/10 text-sm font-bold text-gold">{(u.first_name || u.username || "?").charAt(0)}</span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">
-                  {u.first_name} {u.username && <span className="text-ink-400">@{u.username}</span>} {u.is_admin && <span className="text-xs text-gold">admin</span>}
+            <div key={u.id} className="p-3">
+              <div className="flex items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold/10 text-sm font-bold text-gold">{(u.first_name || u.username || "?").charAt(0)}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">
+                    {u.first_name} {u.username && <span className="text-ink-400">@{u.username}</span>} {u.is_admin && <span className="text-xs text-gold">admin</span>}
+                  </div>
+                  <div className="text-xs text-ink-400">
+                    ID {u.telegram_id} · магазинов: {u.shops} · с {formatDate(u.created_at)} · пробный {u.trial_used ? "использован" : "доступен"}
+                  </div>
                 </div>
-                <div className="text-xs text-ink-400">
-                  ID {u.telegram_id} · магазинов: {u.shops} · с {formatDate(u.created_at)} · пробный {u.trial_used ? "использован" : "доступен"}
-                </div>
+                <Button size="sm" variant="outline" icon={<MessageCircle className="h-3.5 w-3.5" />} onClick={() => { setMessageUserId(messageUserId === u.id ? null : u.id); setMessageText(""); }}>
+                  Написать
+                </Button>
+                <Button size="sm" variant={u.is_blocked ? "gold" : "danger"} onClick={() => block(u)}>
+                  {u.is_blocked ? "Разблокировать" : "Блок"}
+                </Button>
               </div>
-              <Button size="sm" variant={u.is_blocked ? "gold" : "danger"} onClick={() => block(u)}>
-                {u.is_blocked ? "Разблокировать" : "Блок"}
-              </Button>
+              {messageUserId === u.id && (
+                <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/20 p-3">
+                  <textarea value={messageText} onChange={(e) => setMessageText(e.target.value)} maxLength={4000} rows={3}
+                    placeholder={`Сообщение для Telegram ID ${u.telegram_id}…`}
+                    className="w-full resize-y rounded-lg border border-white/10 bg-black/30 p-3 text-sm text-white outline-none placeholder:text-ink-500 focus:border-gold/50" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-ink-500">{messageText.length}/4000</span>
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => { setMessageUserId(null); setMessageText(""); }}>Отмена</Button>
+                      <Button size="sm" variant="gold" loading={sending} disabled={!messageText.trim() || sending} icon={<Send className="h-3.5 w-3.5" />} onClick={async () => {
+                        setSending(true);
+                        try {
+                          await api(`/api/admin/users/${u.id}/message`, { body: { text: messageText } });
+                          toast("Сообщение отправлено");
+                          setMessageUserId(null);
+                          setMessageText("");
+                        } catch (e) {
+                          toast((e as Error).message, "err");
+                        } finally {
+                          setSending(false);
+                        }
+                      }}>Отправить</Button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
           {list.length === 0 && <p className="p-6 text-center text-sm text-ink-500">Никого не найдено</p>}
