@@ -262,7 +262,7 @@ function UsersTab() {
                     ID {u.telegram_id} · магазинов: {u.shops} · с {formatDate(u.created_at)} · пробный {u.trial_used ? "использован" : "доступен"}
                   </div>
                 </div>
-                <Button size="sm" variant="secondary" icon={<MessageCircle className="h-3.5 w-3.5" />} onClick={() => { setMessageUserId(messageUserId === u.id ? null : u.id); setMessageText(""); }}>
+                <Button size="sm" variant="outline" icon={<MessageCircle className="h-3.5 w-3.5" />} onClick={() => { setMessageUserId(messageUserId === u.id ? null : u.id); setMessageText(""); }}>
                   Написать
                 </Button>
                 <Button size="sm" variant={u.is_blocked ? "gold" : "danger"} onClick={() => block(u)}>
