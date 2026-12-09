@@ -455,77 +455,28 @@ async def stats(shop_id: int, days: int = 14, user: User = Depends(current_user)
     }
 
 
-# ---------------- Аренда и оплата ----------------
+# ---------------- Аренда и ручное продление ----------------
 def payment_out(p: Payment) -> dict:
     return {"id": p.id, "shop_id": p.shop_id, "months": p.months, "amount": p.amount, "currency": p.currency,
             "method": p.method, "status": p.status, "note": p.note, "created_at": iso(p.created_at), "paid_at": iso(p.paid_at)}
-
 
 @router.get("/shops/{shop_id}/billing")
 async def billing(shop_id: int, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
     shop = await owned_shop(session, shop_id, user)
     pays = (await session.scalars(select(Payment).where(Payment.shop_id == shop.id).order_by(Payment.id.desc()).limit(50))).all()
-    return {
-        "status": shop_state(shop),
-        "trial_ends_at": iso(shop.trial_ends_at),
-        "paid_until": iso(shop.paid_until),
-        "plans": await get_plans(session),
-        "payments": [payment_out(p) for p in pays],
-        "manual_info": settings.manual_payment_info,
-        "stars_available": bool(settings.bot_token),
-    }
-
+    return {"status": shop_state(shop), "trial_ends_at": iso(shop.trial_ends_at), "paid_until": iso(shop.paid_until),
+            "payments": [payment_out(p) for p in pays], "contact_url": "https://t.me/mirax_tools"}
 
 class PlanIn(BaseModel):
     months: int
     note: str = ""
 
-
-async def _plan(session: AsyncSession, months: int) -> dict:
-    plan = next((p for p in await get_plans(session) if int(p["months"]) == months), None)
-    if not plan:
-        raise HTTPException(400, "Тариф не найден")
-    return plan
-
-
 @router.post("/shops/{shop_id}/billing/stars")
-async def pay_stars(shop_id: int, body: PlanIn, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
-    shop = await owned_shop(session, shop_id, user)
-    if shop.is_blocked:
-        raise HTTPException(403, "Магазин заблокирован администратором")
-    plan = await _plan(session, body.months)
-    if not settings.bot_token:
-        raise HTTPException(503, "Оплата Stars недоступна: бот не настроен")
-    pay = Payment(shop_id=shop.id, user_id=user.id, months=plan["months"], amount=int(plan["stars"]), currency="XTR", method="stars")
-    session.add(pay)
-    await session.commit()
-    from aiogram.types import LabeledPrice
-
-    bot = make_bot()
-    try:
-        name = (shop.published_config or {}).get("name", shop.slug)
-        link = await bot.create_invoice_link(
-            title=f"Аренда магазина — {plan['label']}",
-            description=f"Продление магазина «{name}» на {plan['label']}",
-            payload=f"renew:{pay.id}",
-            currency="XTR",
-            prices=[LabeledPrice(label=plan["label"], amount=int(plan["stars"]))],
-        )
-    finally:
-        await bot.session.close()
-    return {"invoice_link": link, "payment_id": pay.id}
-
+async def pay_stars_disabled(shop_id: int, body: PlanIn, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
+    await owned_shop(session, shop_id, user)
+    raise HTTPException(410, "Прямая оплата отключена. Свяжитесь с владельцем AZIZ WEBSITE: @mirax_tools")
 
 @router.post("/shops/{shop_id}/billing/manual")
-async def pay_manual(shop_id: int, body: PlanIn, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
-    shop = await owned_shop(session, shop_id, user)
-    plan = await _plan(session, body.months)
-    pending = await session.scalar(select(func.count(Payment.id)).where(Payment.shop_id == shop.id, Payment.status == "pending", Payment.method == "manual"))
-    if pending and pending >= 3:
-        raise HTTPException(400, "У вас уже есть заявки на проверке")
-    pay = Payment(shop_id=shop.id, user_id=user.id, months=plan["months"], amount=int(plan["price_uzs"]), currency="UZS",
-                  method="manual", note=body.note[:500])
-    session.add(pay)
-    await session.commit()
-    await notify_admins(f"💳 Новая заявка на оплату #{pay.id}\nМагазин: {shop.slug}\nТариф: {plan['label']} — {plan['price_uzs']} сум\nКомментарий: {body.note[:200]}")
-    return {"payment": payment_out(pay)}
+async def pay_manual_disabled(shop_id: int, body: PlanIn, user: User = Depends(current_user), session: AsyncSession = Depends(get_session)):
+    await owned_shop(session, shop_id, user)
+    raise HTTPException(410, "Заявки на оплату отключены. Свяжитесь с владельцем AZIZ WEBSITE: @mirax_tools")
