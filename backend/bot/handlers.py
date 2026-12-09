@@ -375,86 +375,25 @@ async def cb_shop(cq: CallbackQuery):
     await cq.answer()
 
 
-# ---------- Оплата аренды (Telegram Stars) ----------
+# ---------- Ручное продление аренды через владельца платформы ----------
 @router.callback_query(F.data.startswith("renew:"))
 async def cb_renew(cq: CallbackQuery):
     shop_id = int(cq.data.split(":")[1])
     async with SessionLocal() as s:
         shop = await _own_shop(s, cq.from_user.id, shop_id)
-        plans = await get_plans(s)
     if not shop:
         await cq.answer("Магазин не найден", show_alert=True)
         return
-    rows = [[btn(f"{p['label']} — {p['stars']} ⭐", f"plan:{shop_id}:{p['months']}")] for p in plans]
-    rows.append([web("💳 Другие способы оплаты", f"/panel/shop/{shop_id}/billing")])
-    rows.append([btn("⬅️ Назад", f"shop:{shop_id}")])
     await cq.message.answer(
-        "💎 <b>Продление аренды</b>\nВыберите срок. Оплата Telegram Stars — срок продлится автоматически.",
-        reply_markup=kb(*rows),
+        f"💎 <b>Продление аренды</b>\nМагазин: <b>{html_escape(shop.slug)}</b>\n\n"
+        "Прямая оплата отключена. Для продления напишите владельцу AZIZ WEBSITE. "
+        "После подтверждения оплаты владелец вручную продлит срок аренды.",
+        reply_markup=kb(
+            [InlineKeyboardButton(text="✉️ Связаться с владельцем", url="https://t.me/mirax_tools")],
+            [btn("⬅️ Назад", f"shop:{shop_id}")],
+        ),
     )
     await cq.answer()
-
-
-@router.callback_query(F.data.startswith("plan:"))
-async def cb_plan(cq: CallbackQuery):
-    _, shop_id, months = cq.data.split(":")
-    async with SessionLocal() as s:
-        shop = await _own_shop(s, cq.from_user.id, int(shop_id))
-        if not shop:
-            await cq.answer("Магазин не найден", show_alert=True)
-            return
-        if shop.is_blocked:
-            await cq.answer("Магазин заблокирован администратором", show_alert=True)
-            return
-        plan = next((p for p in await get_plans(s) if int(p["months"]) == int(months)), None)
-        if not plan:
-            await cq.answer("Тариф не найден", show_alert=True)
-            return
-        pay = Payment(shop_id=shop.id, user_id=shop.owner_id, months=plan["months"], amount=int(plan["stars"]),
-                      currency="XTR", method="stars")
-        s.add(pay)
-        await s.commit()
-        name = (shop.published_config or {}).get("name", shop.slug)
-    await cq.message.answer_invoice(
-        title=f"Аренда — {plan['label']}",
-        description=f"Продление магазина «{name}» на {plan['label']}",
-        payload=f"renew:{pay.id}",
-        currency="XTR",
-        prices=[LabeledPrice(label=plan["label"], amount=int(plan["stars"]))],
-    )
-    await cq.answer()
-
-
-@router.pre_checkout_query()
-async def pre_checkout(q: PreCheckoutQuery):
-    ok, err = False, "Платёж не найден"
-    if q.invoice_payload.startswith("renew:"):
-        async with SessionLocal() as s:
-            pay = await s.get(Payment, int(q.invoice_payload.split(":")[1]))
-            if pay and pay.status == "pending" and pay.amount == q.total_amount and q.currency == "XTR":
-                shop = await s.get(Shop, pay.shop_id)
-                ok = bool(shop and not shop.is_blocked)
-                err = "Магазин заблокирован" if not ok else ""
-    await q.answer(ok=ok, error_message=err or None)
-
-
-@router.message(F.successful_payment)
-async def paid(message: Message):
-    sp = message.successful_payment
-    if not sp.invoice_payload.startswith("renew:"):
-        return
-    async with SessionLocal() as s:
-        pay = await s.get(Payment, int(sp.invoice_payload.split(":")[1]))
-        if not pay:
-            return
-        shop = await mark_payment_paid(s, pay, external_id=sp.telegram_payment_charge_id)
-    if shop:
-        st = shop_state(shop)
-        await message.answer(
-            f"✅ <b>Оплата прошла!</b>\nМагазин активен до {fmt_date(st['expires_at'])}. Спасибо!",
-            reply_markup=kb([web("🌐 Открыть сайт", f"/shop/{shop.slug}")], [btn("🗂 Мои сайты", "my")]),
-        )
-
 
 # ---------- Вход с компьютера ----------
 async def send_login(message: Message, s, user: User):
