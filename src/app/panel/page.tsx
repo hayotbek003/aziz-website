@@ -21,6 +21,7 @@ export default function PanelHome() {
   const [sort, setSort] = useState<"newest" | "oldest" | "name">("newest");
   const [selected, setSelected] = useState<number[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const [deleteProgress, setDeleteProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     api<{ shops: ShopSummary[] }>("/api/me/shops")
@@ -57,22 +58,44 @@ export default function PanelHome() {
 
   async function deleteSelected() {
     if (!selected.length || deleting) return;
-    const ids = [...selected];
+    const ids = [...new Set(selected)];
     const ok = window.confirm(`Удалить выбранные сайты: ${ids.length}? Магазины, товары, категории и связанные изображения будут удалены. Это действие нельзя отменить.`);
     if (!ok) return;
+
+    // Backend validates a maximum of 100 IDs per request. Process larger
+    // selections sequentially so even hundreds of shops can be deleted.
+    const batchSize = 100;
+    let deletedIds: number[] = [];
     setDeleting(true);
+    setDeleteProgress({ done: 0, total: ids.length });
     setErr("");
+
     try {
-      await api<{ ok: boolean; deleted: number }>("/api/me/shops/bulk-delete", {
-        method: "POST",
-        body: { ids },
-      });
-      setShops((old) => old ? old.filter((s) => !ids.includes(s.id)) : old);
+      for (let i = 0; i < ids.length; i += batchSize) {
+        const batch = ids.slice(i, i + batchSize);
+        const result = await api<{ ok: boolean; deleted: number }>("/api/me/shops/bulk-delete", {
+          method: "POST",
+          body: { ids: batch },
+        });
+        if (!result.ok || result.deleted !== batch.length) {
+          throw new Error(`Сервер удалил не все сайты в партии ${Math.floor(i / batchSize) + 1}. Обновите страницу и проверьте список.`);
+        }
+        deletedIds = [...deletedIds, ...batch];
+        setDeleteProgress({ done: deletedIds.length, total: ids.length });
+        setShops((old) => old ? old.filter((s) => !deletedIds.includes(s.id)) : old);
+        setSelected((old) => old.filter((id) => !deletedIds.includes(id)));
+      }
       setSelected([]);
     } catch (e) {
-      setErr((e as Error).message || "Не удалось удалить сайты");
+      const reason = (e as Error).message || "Не удалось удалить сайты";
+      if (deletedIds.length > 0) {
+        setErr(`Удалено ${deletedIds.length} из ${ids.length}. Остальные сайты не удалены. ${reason}`);
+      } else {
+        setErr(reason);
+      }
     } finally {
       setDeleting(false);
+      setDeleteProgress(null);
     }
   }
 
@@ -121,7 +144,7 @@ export default function PanelHome() {
             <div className="flex items-center gap-2">
               <span className="text-xs text-ink-400">Выбрано: {selected.length}</span>
               <Button size="sm" variant="danger" loading={deleting} disabled={!selected.length || deleting} onClick={deleteSelected} icon={<Trash2 className="h-3.5 w-3.5" />}>
-                Удалить выбранные
+                {deleting && deleteProgress ? `Удаление ${deleteProgress.done}/${deleteProgress.total}` : "Удалить выбранные"}
               </Button>
             </div>
           </div>
