@@ -195,6 +195,29 @@ async def remove_shop(shop_id: int, user: User = Depends(current_user), session:
     return {"ok": True}
 
 
+class BulkDeleteShopsIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=100)
+
+
+@router.post("/shops/bulk-delete")
+async def bulk_delete_shops(body: BulkDeleteShopsIn, user: User = Depends(current_user),
+                            session: AsyncSession = Depends(get_session)):
+    """Удаляет до 100 выбранных магазинов пользователя одной транзакцией."""
+    ids = list(dict.fromkeys(body.ids))
+    owned = (await session.scalars(
+        select(Shop).where(Shop.owner_id == user.id, Shop.id.in_(ids))
+    )).all()
+    if len(owned) != len(ids):
+        raise HTTPException(404, "Один или несколько сайтов не найдены")
+    await session.execute(delete(Product).where(Product.shop_id.in_(ids)))
+    await session.execute(delete(Category).where(Category.shop_id.in_(ids)))
+    await session.execute(delete(Event).where(Event.shop_id.in_(ids)))
+    await session.execute(delete(Media).where(Media.shop_id.in_(ids)))
+    await session.execute(delete(Shop).where(Shop.owner_id == user.id, Shop.id.in_(ids)))
+    await session.commit()
+    return {"ok": True, "deleted": len(ids)}
+
+
 # ---------------- Telegram-бот продавца ----------------
 class BotIn(BaseModel):
     token: str
