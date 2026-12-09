@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, FileUp, Loader2, Sparkles, WandSparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileUp, Sparkles, WandSparkles } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -137,15 +137,15 @@ export default function AiSiteBuilderPage() {
           </div>
           <div>
             <div className="mb-2 text-sm font-semibold">Файлы с товарами и примерами</div>
-            <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.xlsx,.xls,.csv,.txt"
+            <input ref={fileRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.xlsx,.csv,.txt"
               onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 8))}
               className="block w-full text-sm text-ink-300 file:mr-3 file:rounded-lg file:border-0 file:bg-gold/15 file:px-3 file:py-2 file:font-semibold file:text-gold" />
-            <p className="mt-2 text-xs text-ink-500">До 8 файлов, максимум 8 МБ каждый: фото, PDF, Excel, CSV или TXT.</p>
+            <p className="mt-2 text-xs text-ink-500">До 5 файлов, максимум 3 МБ каждый: фото, PDF, XLSX, CSV или TXT.</p>
             {files.length > 0 && <div className="mt-2 space-y-1">{files.map((f) =>
               <div key={f.name} className="flex items-center gap-2 text-xs text-ink-300"><FileUp className="h-3.5 w-3.5 text-gold" />{f.name}</div>
             )}</div>}
           </div>
-          <Button variant="gold" size="lg" block loading={busy} disabled={busy || creating} onClick={generate} icon={<Sparkles className="h-4 w-4" />}>
+          <Button variant="gold" size="lg" className="w-full" loading={busy} disabled={busy || creating} onClick={generate} icon={<Sparkles className="h-4 w-4" />}>
             {busy ? "AI анализирует данные..." : "Сгенерировать проект сайта"}
           </Button>
         </Card>
@@ -176,8 +176,8 @@ export default function AiSiteBuilderPage() {
             {plan.notes?.length ? <div><div className="mb-1 text-sm font-semibold">Примечания AI</div><ul className="list-disc space-y-1 pl-5 text-sm text-ink-300">{plan.notes.map((q, i) => <li key={i}>{q}</li>)}</ul></div> : null}
             <p className="text-xs text-ink-500">Создание сайта опубликует его по действующим правилам платформы. После этого вы сможете редактировать сайт в кабинете.</p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button variant="gold" size="lg" block loading={creating} disabled={creating || busy} onClick={createSite}>Подтвердить и создать сайт</Button>
-              <Button size="lg" block variant="ghost" disabled={creating || busy} onClick={() => setPlan(null)}>Изменить ответы</Button>
+              <Button variant="gold" size="lg" className="w-full" loading={creating} disabled={creating || busy} onClick={createSite}>Подтвердить и создать сайт</Button>
+              <Button size="lg" className="w-full" variant="ghost" disabled={creating || busy} onClick={() => setPlan(null)}>Изменить ответы</Button>
             </div>
           </Card>
         )}
