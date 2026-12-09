@@ -86,7 +86,7 @@ async def cron_daily(authorization: str | None = Header(default=None), session: 
     for shop in shops:
         st = shop_state(shop)
         key = None
-        if st["is_live"] and st["days_left"] <= 3:
+        if st["is_live"] and st["days_left"] == 3:
             key = f"soon:{st['expires_at'][:10]}"
             days = st["days_left"]
             message = (f"⏳ Аренда магазина «{shop.slug}» закончится через {days} дн. "
