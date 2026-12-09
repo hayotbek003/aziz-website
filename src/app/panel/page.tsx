@@ -1,5 +1,5 @@
 "use client";
-import { ExternalLink, Plus, Search, Sparkles, Store, Trash2 } from "lucide-react";
+import { ExternalLink, Plus, Search, Sparkles, Store, Trash2, WandSparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/panel/auth";
@@ -107,9 +107,10 @@ export default function PanelHome() {
           <h1 className="text-2xl font-black sm:text-3xl">Мои сайты</h1>
           {shops && <p className="mt-1 text-xs text-ink-400">Всего сайтов: {shops.length}</p>}
         </div>
-        <Link href="/panel/new">
-          <Button variant="gold" icon={<Plus className="h-4 w-4" />}>Создать сайт</Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/panel/ai-builder"><Button variant="gold" icon={<WandSparkles className="h-4 w-4" />}>Создать с AI</Button></Link>
+          <Link href="/panel/new"><Button icon={<Plus className="h-4 w-4" />}>Выбрать шаблон</Button></Link>
+        </div>
       </div>
 
       {err && <p role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{err}</p>}
