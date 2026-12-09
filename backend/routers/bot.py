@@ -78,7 +78,7 @@ async def seller_webhook(shop_id: int, request: Request, session: AsyncSession =
 
 @router.get("/cron/daily")
 async def cron_daily(authorization: str | None = Header(default=None), session: AsyncSession = Depends(get_session)):
-    """Vercel Cron: напоминания об окончании срока аренды (сам срок проверяется сервером при каждом запросе)."""
+    """Vercel Cron: ежедневные напоминания об окончании аренды."""
     if not settings.cron_secret or not hmac.compare_digest(authorization or "", f"Bearer {settings.cron_secret}"):
         raise HTTPException(401, "unauthorized")
     shops = (await session.scalars(select(Shop).where(Shop.is_blocked.is_(False)))).all()
@@ -86,19 +86,23 @@ async def cron_daily(authorization: str | None = Header(default=None), session: 
     for shop in shops:
         st = shop_state(shop)
         key = None
-        if st["is_live"] and st["days_left"] <= 2:
+        if st["is_live"] and st["days_left"] <= 3:
             key = f"soon:{st['expires_at'][:10]}"
-            text = f"⏳ Аренда магазина «{shop.slug}» закончится через {st['days_left']} дн. Продлите, чтобы сайт продолжал работать."
+            days = st["days_left"]
+            message = (f"⏳ Аренда магазина «{shop.slug}» закончится через {days} дн. "
+                       "Чтобы сайт продолжал работать, свяжитесь с владельцем AZIZ WEBSITE.")
         elif st["state"] == "expired":
             key = f"expired:{st['expires_at'][:10]}"
-            text = f"⛔ Срок аренды магазина «{shop.slug}» истёк — сайт скрыт от покупателей. Продлите аренду в боте или кабинете."
+            message = (f"⛔ Срок аренды магазина «{shop.slug}» истёк — сайт скрыт от покупателей. "
+                       "Напишите владельцу AZIZ WEBSITE, чтобы продлить аренду.")
         if key and shop.reminder_key != key:
             owner = await session.get(User, shop.owner_id)
             if owner:
                 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
-
-                markup = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="💎 Продлить аренду", callback_data=f"renew:{shop.id}")]])
-                if await notify(owner.telegram_id, text, reply_markup=markup):
+                markup = InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text="✉️ Связаться с владельцем", url="https://t.me/mirax_tools")
+                ]])
+                if await notify(owner.telegram_id, message, reply_markup=markup):
                     sent += 1
             shop.reminder_key = key
     await session.commit()
