@@ -29,7 +29,7 @@ ALLOWED_TYPES = {
     "application/vnd.ms-excel",
     "text/csv", "text/plain",
 }
-TEMPLATE_KEYS = {"gaming", "tech", "fashion", "beauty", "food", "tools", "general"}
+TEMPLATE_KEYS = {"gaming", "tech", "fashion", "beauty", "home", "auto", "sport", "tools", "kids", "luxury"}
 
 
 def _gemini_generate(parts: list[dict[str, Any]]) -> dict:
@@ -127,7 +127,7 @@ async def generate_site_plan(
     instructions = (
         "Ты — AZIZ AI SITE BUILDER. Создай проект интернет-магазина для платформы AZIZ WEBSITE. "
         "Верни только JSON-объект со структурой: "
-        '{"template":"fashion|tech|gaming|beauty|food|tools|general","name":"...","tagline":"...",'
+        '{"template":"fashion|tech|gaming|beauty|home|auto|sport|tools|kids|luxury","name":"...","tagline":"...",'
         '"description":"...","language":"ru|uz","currency":"...","theme":{"primary":"#RRGGBB","primary2":"#RRGGBB"},'
         '"hero":{"title":"...","subtitle":"...","tags":"...","button":"..."},'
         '"contacts":{"telegram":"...","phone":"...","address":"","hours":""},'
@@ -160,7 +160,7 @@ async def generate_site_plan(
     plan = _gemini_generate(parts)
     template = str(plan.get("template", "general")).lower()
     if template not in TEMPLATE_KEYS or not get_template(template):
-        template = "general" if get_template("general") else "fashion"
+        template = "fashion"
     plan["template"] = template
     plan["name"] = str(plan.get("name") or business_name).strip()[:80]
     plan["currency"] = str(plan.get("currency") or currency).strip()[:20]
